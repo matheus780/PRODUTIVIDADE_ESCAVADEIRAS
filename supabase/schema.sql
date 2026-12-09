@@ -140,3 +140,9 @@ drop policy if exists "logados leem" on public.indices_operacionais;
 drop policy if exists "logados gravam" on public.indices_operacionais;
 create policy "logados leem" on public.indices_operacionais for select to authenticated using (true);
 create policy "logados gravam" on public.indices_operacionais for all to authenticated using (true) with check (true);
+
+-- Permissões de tabela para usuários logados (as regras de RLS acima continuam valendo)
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on public.escavadeiras, public.metas, public.producao, public.justificativas, public.importacoes, public.indices_operacionais to authenticated;
+grant select, insert on public.historico to authenticated;
+grant usage, select on all sequences in schema public to authenticated;
