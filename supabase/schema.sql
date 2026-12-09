@@ -83,3 +83,60 @@ begin
     end if;
   end loop;
 end $$;
+
+-- ============================================================
+-- Dados brutos das planilhas "Índices Operacionais"
+-- Cada arquivo importado vira 1 linha em importacoes e
+-- 1 linha por equipamento em indices_operacionais (todas as colunas).
+-- ============================================================
+
+create table if not exists public.importacoes (
+  id              bigint generated always as identity primary key,
+  arquivo         text not null,
+  periodo_inicio  timestamp not null,             -- linha 4: "PERÍODO DE 08/12/2026 12:00:00 ..."
+  periodo_fim     timestamp,
+  gerado_em       timestamp,                      -- "DATA E HORA" do relatório
+  dia_painel      date not null,                  -- dia do painel (18h às 18h)
+  hora_slot       smallint not null check (hora_slot between 0 and 23), -- 0 = 18:00 ... 23 = 17:00
+  total_equip     int,
+  total_utilizados int,
+  importado_em    timestamptz not null default now(),
+  importado_por   uuid default auth.uid(),
+  importado_email text default (auth.jwt() ->> 'email')
+);
+create index if not exists importacoes_periodo_idx on public.importacoes (periodo_inicio);
+
+create table if not exists public.indices_operacionais (
+  periodo_inicio  timestamp not null,
+  tag             text not null,                  -- coluna B, como veio ("EH - 38")
+  tag_norm        text not null,                  -- sem espaços/hífen ("EH38"), usada no vínculo
+  importacao_id   bigint references public.importacoes(id) on delete set null,
+  dia_painel      date not null,
+  hora_slot       smallint not null,
+  data            date,                           -- A  Data
+  frota           text,                           -- C  Frota
+  proprietario    text,                           -- D  Proprietário (CRM / U&M)
+  setor           text,                           -- E  Setor do Equipamento
+  classificacao   text,                           -- F  Classificação
+  tipo            text,                           -- G  Tipo
+  hc numeric, hm numeric, ho numeric, ht numeric, hna numeric,   -- H..L horas
+  df numeric, uf numeric, ro numeric,                            -- M..O %
+  pd numeric,                                     -- P  Produção (t) -> usada no painel
+  ph numeric,                                     -- Q  Produtividade (t/h)
+  atualizado_em   timestamptz not null default now(),
+  primary key (periodo_inicio, tag_norm)          -- reimportar a mesma hora substitui
+);
+create index if not exists indices_dia_idx on public.indices_operacionais (dia_painel, hora_slot);
+
+alter table public.importacoes          enable row level security;
+alter table public.indices_operacionais enable row level security;
+
+drop policy if exists "logados leem" on public.importacoes;
+drop policy if exists "logados registram" on public.importacoes;
+create policy "logados leem" on public.importacoes for select to authenticated using (true);
+create policy "logados registram" on public.importacoes for insert to authenticated with check (importado_por = auth.uid());
+
+drop policy if exists "logados leem" on public.indices_operacionais;
+drop policy if exists "logados gravam" on public.indices_operacionais;
+create policy "logados leem" on public.indices_operacionais for select to authenticated using (true);
+create policy "logados gravam" on public.indices_operacionais for all to authenticated using (true) with check (true);
