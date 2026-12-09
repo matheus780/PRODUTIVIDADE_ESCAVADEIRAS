@@ -41,7 +41,7 @@ const today=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+
 const slug=s=>String(s).replace(/[^A-Za-z0-9]/g,'_');
 const has=(o,k)=>!!o&&Object.prototype.hasOwnProperty.call(o,k);
 let current='excavadoras';
-const dsel=()=>$('dateSel').value||BASE;
+const opDay=()=>{const n=new Date();if(n.getHours()>=18)n.setDate(n.getDate()+1);return n.getFullYear()+'-'+String(n.getMonth()+1).padStart(2,'0')+'-'+String(n.getDate()).padStart(2,'0')};$('dateSel').value=opDay();const dsel=()=>$('dateSel').value||opDay();
 
 /* ---------- estado (vem do armazenamento) ---------- */
 const S={esc:{},metas:{},just:{},prod:{},log:{}};
@@ -76,7 +76,7 @@ function setEsc(r,patch,text){const now=Date.now(),nx={...r,...patch};const doc=
 function setMeta(g,v){const old=metaNow(g);if(v===old)return false;S.metas={...S.metas,[g]:{ev:[...metaEv(g),{t:Date.now(),v}]}};put('metas/'+g,S.metas[g]);log('Meta',GN[g]+': '+fmt(old)+' → '+fmt(v)+' t/h',null);return true}
 
 /* ---------- dados do dia ---------- */
-function D(){const date=dsel(),d=data[current],isBase=date===BASE,key=date+'_'+current;const metas=hours.map((_,i)=>metaAt(current,i));const pv=(S.prod[key]&&S.prod[key].values)||{};
+function D(){const date=dsel(),d=data[current],isBase=false,key=date+'_'+current;const metas=hours.map((_,i)=>metaAt(current,i));const pv=(S.prod[key]&&S.prod[key].values)||{};
  const eq=regList().map(r=>{const on=hours.map((_,i)=>{const st=at(r.ev,slotEnd(i));return !!(st&&st.active&&st.group===current)});if(!on.some(Boolean))return null;const be=isBase&&d.equipment.find(x=>x.name===r.name);const ov=pv[r.name]||{};return{name:r.name,color:r.color,on,values:hours.map((_,i)=>!on[i]?null:has(ov,i)?ov[i]:be?be.values[i]??null:null)}}).filter(Boolean);
  const ji=(S.just[key]&&S.just[key].items)||{};const comments=hours.map((_,i)=>has(ji,i)?ji[i]:isBase?d.comments[i]||'':'');
  return{meta:metas[N-1],metas,equipment:eq,comments}}
@@ -133,7 +133,7 @@ $('metaForm').addEventListener('submit',ev=>{ev.preventDefault();if(!canWrite())
 
 /* ---------- histórico ---------- */
 function allEntries(){return Object.values(S.log).flatMap(d=>(d&&d.entries)||[]).sort((a,b)=>b.t-a.t)}
-function daysWithData(){const s=new Set([BASE]);[S.prod,S.just].forEach(m=>Object.values(m).forEach(d=>d&&d.date&&s.add(d.date)));return[...s].sort().reverse()}
+function daysWithData(){const s=new Set();[S.prod,S.just].forEach(m=>Object.values(m).forEach(d=>d&&d.date&&s.add(d.date)));return[...s].sort().reverse()}
 function renderHist(){const k=$('hKind').value,day=$('hDay').value,q=$('hSearch').value.toLocaleLowerCase('pt-BR');
  $('hDays').innerHTML=daysWithData().map(d=>'<button type="button" class="daychip" data-date="'+d+'">'+fmtD(d)+'</button>').join('');
  const all=allEntries();const list=all.filter(e=>(k==='all'||e.kind===k)&&(!day||(e.ref&&e.ref.date===day)||(!e.ref&&new Date(e.t).toISOString&&(()=>{const x=new Date(e.t);return x.getFullYear()+'-'+pad(x.getMonth()+1)+'-'+pad(x.getDate())===day})()))&&String(e.text).toLocaleLowerCase('pt-BR').includes(q));
