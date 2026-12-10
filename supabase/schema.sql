@@ -146,3 +146,18 @@ grant usage on schema public to authenticated;
 grant select, insert, update, delete on public.escavadeiras, public.metas, public.producao, public.justificativas, public.importacoes, public.indices_operacionais to authenticated;
 grant select, insert on public.historico to authenticated;
 grant usage, select on all sequences in schema public to authenticated;
+
+-- Carga média por modelo de caminhão (histórico de valores, não retroativo)
+create table if not exists public.cargas_medias (
+  frota       text primary key,                 -- modelo, ex.: FMX540
+  ev          jsonb not null default '[]',      -- [{t, v}] v = toneladas por carga (0 = ignorado)
+  updated_at  timestamptz not null default now(),
+  updated_by  uuid default auth.uid()
+);
+alter table public.cargas_medias enable row level security;
+drop policy if exists "logados leem" on public.cargas_medias;
+drop policy if exists "logados gravam" on public.cargas_medias;
+create policy "logados leem" on public.cargas_medias for select to authenticated using (true);
+create policy "logados gravam" on public.cargas_medias for all to authenticated using (true) with check (true);
+grant select, insert, update on public.cargas_medias to authenticated;
+alter publication supabase_realtime add table public.cargas_medias;
